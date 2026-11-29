@@ -72,7 +72,7 @@
                     <span class="font-bold ml-2 shrink-0">Mới nhất</span>
                 </label>
             </div>
-            <div ref="listChapterResult">
+            <div id="paging-list-chapters" ref="listChapterResult">
                 <table class="table-list__chapter w-full">
                     <thead>
                         <tr class="text-white bg-[#212529]">
@@ -81,7 +81,7 @@
                             <td class="font-bold p-3 text-center w-[25%]"><i class="fa-solid fa-clock"></i></td>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody >
                         <tr v-for="(item, index) in items"
                             class="border-t-[1px] border-solid border-[#dee2e6] hover:bg-[rgba(0,0,0,.09)]">
                             <td class="py-2 px-3 text-center w-[10%]">@{{ index + 1 }}</td>
@@ -99,7 +99,7 @@
                 </table>
 
                 <fvn-paging-client :page="querySearch.page" :per_page="querySearch.per_page" :total="querySearch.total"
-                    @change-page="(page) => nextPage(page)" :show_page="5"></fvn-paging-client>
+                    @change-page="(page) => nextPage(page)" :show_page="5" :name_id="'paging-list-chapters'"></fvn-paging-client>
             </div>
         </div>
     </div>

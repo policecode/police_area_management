@@ -49,6 +49,9 @@
                         </ul>
                     </div>
                 </div>
+            </div>
+            
+            <div class="px-2 basis-full xl:basis-1/2 xl:order-first">
                 <div class="sidebar-story mb-5">
                     <div
                         class="box-story__sidebar bg-[#f8f9fa] shadow-[0_0_1px_rgba(0,0,0,.13)] mb-6 last:mb-0 rounded-md overflow-hidden border border-solid border-[rgba(0,0,0,.125)]">
@@ -73,7 +76,7 @@
                                                 <span class="prefix" style="color: #0000ff">[Dịch]</span>
                                             @endif
                                             {{ ucwords($item['story_title']) }}
-
+    
                                         </a>
                                         @if (!empty($item['last_chapter_id']))
                                             <a href="{{ route('client.chaper', ['story_slug' => $item['story_slug'], 'chaper_position' => $item['chapter_position']]) }}"
@@ -90,26 +93,25 @@
                                         <span
                                             class="text-[0.75rem] text-[#999] mt-[2px] float-right">{{ get_string_after_time($item['after_minutes']) }}</span>
                                     </div>
-
+    
                                 </li>
                             @endforeach
-
+    
                         </ul>
                     </div>
                 </div>
-
             </div>
 
-            <div class="px-2 basis-full xl:basis-1/2 mb-5">
+            <div class="px-2 basis-full mb-5">
                 <div class="flex items-center justify-between mb-2 head-all bg-white pr-3">
-                    <h2 class="title py-3 px-5 font-bold 2xl:text-[1.5rem] text-[1.25rem]">Hệ thống</h2>
-                    <a href="{{ route('client.tag', ['tag_slug' => 'he-thong']) }}" title="Tất cả"
+                    <h2 class="title py-3 px-5 font-bold 2xl:text-[1.5rem] text-[1.25rem]">Ủng hộ nhiều trong tháng</h2>
+                    {{-- <a href="{{ route('client.tag', ['tag_slug' => 'he-thong']) }}" title="Tất cả"
                         class="readmore text-[#128c7e] text-[0.875rem]">Tất cả
                         <i class="ml-2 fa-solid fa-right-long"></i>
-                    </a>
+                    </a> --}}
                 </div>
                 <div class="flex flex-wrap -mx-1">
-                    @foreach ($nucuong_stories as $item)
+                    @foreach ($view_month_donates as $item)
                         <div class="px-1 basis-1/2 mb-2">
                             <div
                                 class="novel-item h-full p-4 bg-white flex flex-wrap transition-all duration-300 hover:shadow-[2px_2px_9px_rgba(0,0,0,.44)] border-t-[1px] border-dashed border-[#bababa]">
@@ -156,7 +158,7 @@
                                         <span
                                             class="text-[#28a745] mr-1 whitespace-nowrap">{{ $item['total_chapter'] }}
                                             Chương</span>
-                                        {{-- <span class="text-[#007bff] mr-1 whitespace-nowrap">13 Đề cử/tuần</span> --}}
+                                        <span class="text-[#007bff] mr-1 whitespace-nowrap">{{$item['donate']}} LT/tháng</span>
                                     </div>
                                     <div class="s-content text-[0.75rem] text-[#3a3a3a] mt-2 pl-3 line-clamp-4">
                                         {!! $item['description'] !!}

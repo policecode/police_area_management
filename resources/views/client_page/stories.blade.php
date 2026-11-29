@@ -39,6 +39,8 @@ $user = Auth::user();
                 <div class="basis-full w-full xl-w-75 xl:basis-3/4 px-2 mb-3 xl:mb-0">
                     @include('client_page.part_stories.story_list_chapter')
 
+                    @include('client_page.part_stories.story_list_donate')
+
                     @include('client_page.part_stories.story_comment')
                     
                     @include('client_page.part_stories.story_slide_related')

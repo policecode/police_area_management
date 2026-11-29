@@ -23,7 +23,7 @@ class Story extends Model
      * @var array
      */
     protected $fillable = [
-        'user_id', 'title', 'title_eng', 'slug', 'thumbnail', 'description', 'star_count', 'star_average', 'view_count', 'author_id', 'status', 'created_at', 'updated_at', 'last_chapers', 'chaper_id', 'total_chapter', 'total_favorite', 'total_report', 'last_comment_id', 'total_like', 'total_comment', 'is_lock', 'propose', 'buy_money', 'buy_position', 'total_money', 'last_chapers', 'listen_count', 'total_donate'
+        'user_id', 'title', 'title_eng', 'slug', 'thumbnail', 'description', 'star_count', 'star_average', 'view_count', 'author_id', 'status', 'created_at', 'updated_at', 'last_chapers', 'chaper_id', 'total_chapter', 'total_favorite', 'total_report', 'last_comment_id', 'total_like', 'total_comment', 'is_lock', 'propose', 'buy_money', 'buy_position', 'total_money', 'last_chapers', 'listen_count', 'total_donate', 'last_donate_id'
     ];
 
     private $joinAuthor = false;
@@ -31,6 +31,7 @@ class Story extends Model
     private $joinLastChapers = false;
     private $joinAuthorAndChapter = false;
     private $joinLastComment = false;
+    private $joinLastDonate = false;
 
     public function categories() {
         return $this->belongsToMany(Category::class, 'story_categories', 'story_id', 'category_id');
@@ -196,6 +197,21 @@ class Story extends Model
         return $query;
     }
 
+    public function scopeJoinLastDonate($query) {
+        if ($this->joinLastDonate ) {
+            return $query;
+        }
+        $query->select('stories.title', 'stories.slug', 'c.content', 'c.user_id', 'c.created_at', 'u.name')
+        ->leftJoin('donates as c', function($join) {
+            $join->on('stories.last_donate_id', '=', 'c.id');
+        })
+        ->leftJoin('users AS u', function($join) {
+            $join->on('c.user_id', '=', 'u.id');
+        });
+        $this->joinLastDonate = true;
+        return $query;
+    }
+
     public function scopeSearchByAuthor($query, $author_name) {
         $query->joinAuthor();
         $query->orWhere('authors.name', 'LIKE', '%' . $author_name . '%');
@@ -210,6 +226,11 @@ class Story extends Model
 
     public function scopeGetLastComment($query) {
         $query->where('stories.last_comment_id', '>', 0);
+        return $query;
+    }
+
+    public function scopeGetLastDonate($query) {
+        $query->where('stories.last_donate_id', '>', 0);
         return $query;
     }
 

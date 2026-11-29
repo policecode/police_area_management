@@ -167,7 +167,7 @@ class MemberActionController extends Controller
     {
         try {
 
-            $member_top =  User::orderBy('exp', 'DESC')->skip(0)->take(10)->get()->each(function ($item, $key) {
+            $member_top =  User::where('total_donate', '>', 0)->orderBy('total_donate', 'DESC')->skip(0)->take(10)->get()->each(function ($item, $key) {
                 $item->profile_url = route('member.profile', ['user_id' => $item['id']]);
             });
             $member_top_day = TopMemberDay::joinUser()->getByKey(get_key_by_day())->orderBy('exp_day', 'DESC')->skip(0)->take(10)->get()->each(function ($item, $key) {
@@ -184,13 +184,19 @@ class MemberActionController extends Controller
                 $item->url = route('client.story', ['story_slug' => $item->slug]);
                 $item->author_url = route('client.author', ['author_slug' => $item['author_slug']]);
             });
-            // dd($top_care->toArray());
+            $top_favorite = Story::JoinAuthor()->where('stories.is_lock', LockStories::LOCK['key'])->orderBy('stories.total_favorite', 'DESC')->skip(0)->take(10)->get()->each(function ($item, $key) {
+                $item->thumbnail = route('index') . '/' . $item->thumbnail;
+                $item->url = route('client.story', ['story_slug' => $item->slug]);
+                $item->author_url = route('client.author', ['author_slug' => $item['author_slug']]);
+            });
+            // dd($too_favorite->toArray());
             $res = [
                 'result' => 1,
                 'member_top' => $member_top->toArray(),
                 'member_top_day' => $member_top_day->toArray(),
                 'top_order' => $top_order->toArray(),
                 'top_care' => $top_care->toArray(),
+                'top_favorite' => $top_favorite->toArray()
             ];
 
             return response()->json($res);

@@ -68,7 +68,7 @@
                 <div
                     class="box-ranking bg-white rounded overflow-hidden border border-solid border-[rgba(0,0,0,.125)] h-full flex flex-col shadow-[0_0_1px_rgba(0,0,0,.13)]">
                     <div class="head relative p-4 border-b-[1px] border-solid border-[rgba(0,0,0,.125)]">
-                        <h2 class="font-bold text-[1.125rem] text-center">Top cao thủ</h2>
+                        <h2 class="font-bold text-[1.125rem] text-center">Mạnh Thường Quân</h2>
                         {{-- <a href="https://blhvip.vn/truyen-hot" title="Tất cả"
                             class="readmore text-[#128c7e] text-[0.875rem] absolute top-1/2 right-4 -translate-y-1/2">Tất
                             cả <i class="ml-2 fa-solid fa-right-long"></i></a> --}}
@@ -83,7 +83,7 @@
                                     <a :href="memberTopItems[0].profile_url" :title="memberTopItems[0].name"
                                         class="title font-bold text-[#444] text-[0.875rem] line-clamp-1">@{{ memberTopItems[0].name }}</a>
                                 </h3>
-                                <p class="text-[0.75rem] text-[#007bff]">Tu vi: @{{ memberTopItems[0].level_info.name }}</p>
+                                <p class="text-[0.75rem] text-[#007bff]">Đã ủng hộ: @{{ memberTopItems[0].total_donate }} LT</p>
 
                             </div>
                             <a :href="memberTopItems[0].profile_url" :title="memberTopItems[0].name"
@@ -100,7 +100,7 @@
                                 class="number shrink-0 min-w-[20px] h-5 rounded-full inline-flex items-center justify-center bg-[#ededed] text-[#666] text-[11px] mr-2">@{{ index + 1 }}</span>
                             <a :href="item.profile_url" :title="item.name"
                                 class="title text-[0.75rem] text-[#444] flex-1 mr-2 line-clamp-1">@{{ item.name }}</a>
-                            <span class="text-[11px]">@{{ item.level_info.name }}</span>
+                            <span class="text-[11px]">@{{ item.total_donate.name }} LT</span>
                         </li>
 
                     </ul>
@@ -229,8 +229,8 @@
                             <a :href="topCareItems[0].url" :title="topCareItems[0].title"
                                 class="book-cover block w-[52px] h-[87px] shrink-0 img-h-full mr-2">
                                 <picture>
-                                    <img loading="lazy" :src="topCareItems[0].thumbnail"
-                                        :alt="topCareItems[0].title" class="img-fluid">
+                                    <img loading="lazy" :src="topCareItems[0].thumbnail" :alt="topCareItems[0].title"
+                                        class="img-fluid">
                                 </picture>
                             </a>
                         </li>
@@ -241,6 +241,53 @@
                             <a :href="item.url" :title="item.title"
                                 class="title text-[0.75rem] text-[#444] flex-1 mr-2 line-clamp-1">@{{ item.title }}</a>
                             <span class="text-[11px]">@{{ item.total_care }} điểm</span>
+                        </li>
+
+                    </ul>
+                </div>
+            </div>
+            {{-- End --}}
+
+            {{-- Start --}}
+            <div class="basis-full xl:basis-1/3 px-2 mb-4">
+                <div
+                    class="box-ranking bg-white rounded overflow-hidden border border-solid border-[rgba(0,0,0,.125)] h-full flex flex-col shadow-[0_0_1px_rgba(0,0,0,.13)]">
+                    <div class="head relative p-4 border-b-[1px] border-solid border-[rgba(0,0,0,.125)]">
+                        <h2 class="font-bold text-[1.125rem] text-center">Lượt được lưu</h2>
+                        {{-- <a href="{{ route('client.top-pay-story') }}" title="Tất cả"
+                            class="readmore text-[#128c7e] text-[0.875rem] absolute top-1/2 right-4 -translate-y-1/2">Tất
+                            cả <i class="ml-2 fa-solid fa-right-long"></i></a> --}}
+                    </div>
+                    <ul class="list-story">
+                        <li v-if="topFavoriteItems[0]"
+                            class="rank-1 flex p-2 border-b-[1px] border-solid border-[#f4f4f4]">
+                            <span
+                                class="number shrink-0 min-w-[20px] h-5 rounded-full inline-flex items-center justify-center bg-[#ededed] text-[#666] text-[11px] mr-2">1</span>
+                            <div class="content flex-1 mr-2">
+                                <h3>
+                                    <a :href="topFavoriteItems[0].url" :title="topFavoriteItems[0].title"
+                                        class="title font-bold text-[#444] text-[0.875rem] line-clamp-1">@{{ topFavoriteItems[0].title }}</a>
+                                </h3>
+                                <p class="text-[0.75rem] text-[#007bff]">Số đạo hữu lưu công pháp: @{{ topFavoriteItems[0].total_favorite }}
+                                    </p>
+                                <a :href="topFavoriteItems[0].author_url" :title="topFavoriteItems[0].author_name"
+                                    class="block text-[0.75rem] text-[#6c757d] w-fit">@{{ topFavoriteItems[0].author_name }}</a>
+                            </div>
+                            <a :href="topFavoriteItems[0].url" :title="topFavoriteItems[0].title"
+                                class="book-cover block w-[52px] h-[87px] shrink-0 img-h-full mr-2">
+                                <picture>
+                                    <img loading="lazy" :src="topFavoriteItems[0].thumbnail" :alt="topFavoriteItems[0].title"
+                                        class="img-fluid">
+                                </picture>
+                            </a>
+                        </li>
+                        <li v-for="(item, index) in topFavoriteItems" v-if="index > 0"
+                            class="flex items-center p-2 border-b-[1px] border-solid border-[#f4f4f4]">
+                            <span
+                                class="number shrink-0 min-w-[20px] h-5 rounded-full inline-flex items-center justify-center bg-[#ededed] text-[#666] text-[11px] mr-2">@{{ index + 1 }}</span>
+                            <a :href="item.url" :title="item.title"
+                                class="title text-[0.75rem] text-[#444] flex-1 mr-2 line-clamp-1">@{{ item.title }}</a>
+                            <span class="text-[11px]">@{{ item.total_favorite }} người</span>
                         </li>
 
                     </ul>
@@ -271,6 +318,7 @@
         memberTopDayItems: [],
         topOrderItems: [],
         topCareItems: [],
+        topFavoriteItems: [],
         apiUrl: FVN_LARAVEL_HOME + '/story',
         apiMemberUrl: FVN_LARAVEL_HOME + '/api/member',
         pointInTime: null,
@@ -337,6 +385,8 @@
                 this.memberTopDayItems = [];
                 this.topOrderItems = [];
                 this.topCareItems = [];
+                this.topFavoriteItems = [];
+
                 const jsonData = await new RouteApi().get(`${this.apiMemberUrl}/list-top-member`);
 
                 if (jsonData.result) {
@@ -344,11 +394,14 @@
                     this.memberTopDayItems = jsonData.member_top_day;
                     this.topOrderItems = jsonData.top_order;
                     this.topCareItems = jsonData.top_care;
+                    this.topFavoriteItems = jsonData.top_favorite;
+
                 } else {
                     this.memberTopItems = [];
                     this.memberTopDayItems = [];
                     this.topOrderItems = [];
                     this.topCareItems = [];
+                    this.topFavoriteItems = [];
 
                 }
             },

@@ -532,12 +532,13 @@ Vue.component("fvn-paging", {
 });
 
 Vue.component("fvn-paging-client", {
-    props: ["page", "total", "per_page", "show_page"],
+    props: ["page", "total", "per_page", "show_page", "name_id"],
     data: function () {
         return {
             comPerPage: this.per_page,
             limitLabel: __("Rows per page"),
             showPage: this.show_page ? this.show_page : 2,
+            nameId: this.name_id ? this.name_id : "paging-list",
             after: 0,
             before: 0,
             tmpPage: 1,
@@ -592,18 +593,18 @@ Vue.component("fvn-paging-client", {
     template: `  <div v-show="totalPage > 1" class="pagination">
                     <a v-if="isPrevBtn" @click="$emit('change-page', page - 1)" class="next-page !px-4" title="Sau">Sau</a>
                     <template v-if="isPrevPage">
-                        <a @click="$emit('change-page', 1)" href="#">1</a>
-                        <a @click="$emit('change-page', 2)" href="#">2</a>
+                        <a @click="$emit('change-page', 1)" :href="'#' + nameId" >1</a>
+                        <a @click="$emit('change-page', 2)" :href="'#' + nameId" >2</a>
                         <a style="pointer-events: none"> ... </a>
                     </template>
                     <template v-for="item in listPage">
                         <strong v-if="item==page">{{item}}</strong>
-                        <a v-else @click="$emit('change-page', item)" href="#">{{item}}</a>
+                        <a v-else @click="$emit('change-page', item)" :href="'#' + nameId" >{{item}}</a>
                     </template>
                     <template v-if="isLastPage">
                         <a style="pointer-events: none"> ... </a>
-                        <a @click="$emit('change-page', totalPage - 1)" href="#">{{totalPage - 1}}</a>
-                        <a @click="$emit('change-page', totalPage)" href="#">{{totalPage}}</a>
+                        <a @click="$emit('change-page', totalPage - 1)" :href="'#' + nameId" >{{totalPage - 1}}</a>
+                        <a @click="$emit('change-page', totalPage)" :href="'#' + nameId" >{{totalPage}}</a>
                     </template>
                     <a v-if="isNextBtn" @click="$emit('change-page', page + 1)" class="next-page !px-4" title="Sau">Sau</a>
                     <div class="jump-box" :data-current-page="page" :data-last-page="totalPage">

@@ -13,6 +13,7 @@ use App\Models\Chaper;
 use App\Models\Story;
 use App\Models\StoryCategory;
 use App\Models\UserReadStory;
+use App\Models\ViewMonth;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -45,7 +46,7 @@ class HomeController extends Controller
         $favorite_stories = [];
         if (Auth::id()) {
             $favorite_stories = UserReadStory::JoinStoryChapterAuthor()->GetByUser(Auth::id())->GetByFavorite(FavoriteStatus::LIKE['id'])->orderBy('last_chapers', 'DESC')->skip(0)->take(15)->get();
-        
+
             $favorite_stories = $favorite_stories->each(function ($item, $key) use ($now) {
                 $item->after_minutes = $now->diffInMinutes(new Carbon($item->last_chapers));
                 $isResult = strpos($item->title, '(c)');
@@ -76,36 +77,47 @@ class HomeController extends Controller
         })->toArray();
 
         // Biên tập viên đề cử
-     
+
         $propose_stories_collection = Story::joinAuthorAndChapter()->GetByPropose(ProposeStatus::PROPOSE['key'])->GetByUnLock(LockStories::LOCK['key'])->orderBy('last_chapers', 'DESC')->get();
         $story_arr = $propose_stories_collection->pluck('id');
         $listStoryCat = StoryCategory::getListCategoryByStory($story_arr);
         $propose_stories = $propose_stories_collection->each(function ($item, $key) use ($listStoryCat) {
             $item->thumbnail = route('index') . '/' . $item->thumbnail;
             $item->categories = $listStoryCat[$item->id] ? $listStoryCat[$item->id] : [];
-         
         })->toArray();
-     
+
 
         // Thể loại truyện Hệ Thống
-        $category = Category::getBySlug('he-thong')->first();
-        if ($category) {
-            $nucuong_stories_collection = Story::getByCategory($category['id'])->joinAuthorAndChapter()->GetByUnLock(LockStories::LOCK['key'])->orderBy('last_chapers', 'DESC')->skip(0)->take(20)->get();
-            $story_arr = $nucuong_stories_collection->pluck('id');
-            $listStoryCat = StoryCategory::getListCategoryByStory($story_arr);
-            $nucuong_stories = $nucuong_stories_collection->each(function ($item, $key) use ($listStoryCat) {
-                $item->thumbnail = route('index') . '/' . $item->thumbnail;
-                $item->categories = $listStoryCat[$item->id] ? $listStoryCat[$item->id] : [];
-                $isResult = strpos($item->title, '(c)');
-                if ($isResult) {
-                    $item->is_convert = true;
-                } else {
-                    $item->is_convert = false;
-                }
-            })->toArray();
-        } else {
-            $nucuong_stories = [];
-        }
+        // $category = Category::getBySlug('he-thong')->first();
+        // if ($category) {
+        //     $nucuong_stories_collection = Story::getByCategory($category['id'])->joinAuthorAndChapter()->GetByUnLock(LockStories::LOCK['key'])->orderBy('last_chapers', 'DESC')->skip(0)->take(20)->get();
+        //     $story_arr = $nucuong_stories_collection->pluck('id');
+        //     $listStoryCat = StoryCategory::getListCategoryByStory($story_arr);
+        //     $nucuong_stories = $nucuong_stories_collection->each(function ($item, $key) use ($listStoryCat) {
+        //         $item->thumbnail = route('index') . '/' . $item->thumbnail;
+        //         $item->categories = $listStoryCat[$item->id] ? $listStoryCat[$item->id] : [];
+        //         $isResult = strpos($item->title, '(c)');
+        //         if ($isResult) {
+        //             $item->is_convert = true;
+        //         } else {
+        //             $item->is_convert = false;
+        //         }
+        //     })->toArray();
+        // } else {
+        //     $nucuong_stories = [];
+        // }
+
+        // Truyện được ủng hộ nhiều trong tháng
+        $view_month_donates = ViewMonth::JoinStory()->GetByKey(get_key_by_day('month'))->where('stories.is_lock', LockStories::LOCK['key'])->orderBy('view_months.donate', 'DESC')->skip(0)->take(20)->get()->each(function ($item, $key) use ($listStoryCat) {
+            $item->thumbnail = route('index') . '/' . $item->thumbnail;
+            $isResult = strpos($item->title, '(c)');
+            if ($isResult) {
+                $item->is_convert = true;
+            } else {
+                $item->is_convert = false;
+            }
+        })->toArray();
+   
 
         // Bình luận mới nhất
         $last_comments_collection = Story::JoinLastComment()->GetLastComment()->GetByUnLock(LockStories::LOCK['key'])->orderBy('last_comment_id', 'DESC')->skip(0)->take(16)->get();
@@ -114,14 +126,22 @@ class HomeController extends Controller
             $item->after_minutes = $now->diffInMinutes($dt);
         })->toArray();
 
+        // Ý kiến mới nhất của Mạnh Thường Quân
+        $last_donate_collection = Story::JoinLastDonate()->GetLastDonate()->GetByUnLock(LockStories::LOCK['key'])->orderBy('last_donate_id', 'DESC')->skip(0)->take(16)->get();
+        $last_donates = $last_donate_collection->each(function ($item, $key) use ($now) {
+            $dt = new Carbon($item->created_at); //Tạo 1 datetime
+            $item->after_minutes = $now->diffInMinutes($dt);
+        })->toArray();
         $dataView = array(
             'page_title' => $option->getOptionValue('fvn_web_title'),
             'hot_stories' => $hot_stories,
             'favorite_stories' => $favorite_stories,
             'new_chapters' => $new_chapters,
             'propose_stories' => $propose_stories,
-            'nucuong_stories' => $nucuong_stories,
+            // 'nucuong_stories' => $nucuong_stories,
+            'view_month_donates' => $view_month_donates,
             'last_comments' => $last_comments,
+            'last_donates' => $last_donates
         );
 
         return view('client_page.home', $dataView);
@@ -162,9 +182,10 @@ class HomeController extends Controller
                 $item->author_url = route('client.author', ['author_slug' => $item->author_slug]);
                 if ($item['position']) {
                     $item->chapter_url = route('client.chaper', ['story_slug' => $item['slug'], 'chaper_position' => $item['position']]);
-                } else {{
-                    $item->chapter_url = '';
-                }}
+                } else { {
+                        $item->chapter_url = '';
+                    }
+                }
                 $dt = new Carbon($item->created_at); //Tạo 1 datetime
                 $item->after_day = $now->diffInDays($dt);
                 $isResult = strpos($item->title, '(c)');

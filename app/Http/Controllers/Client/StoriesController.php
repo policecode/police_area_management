@@ -7,11 +7,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Helpers\SettingHelpers;
 use App\Models\Chaper;
 use App\Models\CoppyrightStory;
+use App\Models\Donate;
 use App\Models\OrderChapter;
 use App\Models\OrderMonth;
 use App\Models\StarRating;
 use App\Models\Story;
 use App\Models\StoryCategory;
+use App\Models\User;
 use App\Models\ViewDay;
 use App\Models\ViewMonth;
 use App\Models\ViewWeek;
@@ -271,6 +273,39 @@ class StoriesController extends Controller
         }
     }
 
+    public function getListDonates(Request $request)
+    {
+        try {
+            //code...
+            $query = Donate::JoinUser()->filter($request);
+            $res = [
+                'result' => 1,
+                'data' => [],
+                'page' => $query->getPageNumber(),
+                'per_page' => $query->getPerPage(),
+                'total' => 0
+            ];
+            if ($request->is_paginate) {
+                $res['total'] = $query->getTotal();
+            } else {
+
+                $now = Carbon::now();
+                $res['data']  = $query->get()->each(function ($item, $key) use ($now) {
+                    $item->url_avatar = $item->avatar ? asset($item->avatar) : asset('assets/images/avatar_default.png');
+                    $item->url_profile = route('member.profile', ['user_id' => $item->user_id]);
+                    $item->after_minutes = $now->diffInMinutes(new Carbon($item->created_at));
+                });
+            }
+            return response()->json($res);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'result' => 0,
+                'data' => [],
+                'message' => $e->getMessage()
+            ], 400);
+        }
+    }
+
     public function ratingStar(Request $request)
     {
         try {
@@ -314,6 +349,82 @@ class StoriesController extends Controller
                 'status' => 1,
                 'data' => $starAvg,
                 'message' => 'Cảm ơn bạn đã đưa ra đánh giá cho bộ công pháp này'
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json([
+                'status' => 0,
+                'message' => $e->getMessage()
+            ], 400);
+        }
+    }
+
+    public function donateStory(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), array(
+                'story_id' => 'required|exists:stories,id',
+                'money' => 'required|integer|min:500',
+                'content' => 'max:1000'
+            ), $this->messages(), $this->attributes());
+            if ($validator->fails()) {
+                return response()->json([
+                    'status' => 0,
+                    'errors' => $validator->errors(),
+                    'message' => 'Không hợp lệ'
+                ]);
+            }
+
+            DB::beginTransaction();
+            $data = $validator->validated();
+            $user = User::find(Auth::id());
+            $story = Story::find($data['story_id']);
+            $view_month = ViewMonth::GetByStory($data['story_id'])->GetByKey(get_key_by_day('month'))->first();
+            if ($user->money < $data['money']) {
+                return response()->json([
+                    'status' => 0,
+                    'message' => 'Số dư không đủ để thực hiện giao dịch'
+                ]);
+            }
+
+            // lưu số tiền đã ủng hộ cho bộ tuyện trong tháng
+            if ($view_month) {
+                $view_month->donate += $data['money'];
+                $view_month->update();
+            } else {
+                ViewMonth::create([
+                    'story_id' => $data['story_id'],
+                    'view' => 0,
+                    'key' => get_key_by_day('month'),
+                    'users_care' => '',
+                    'total_care' => 0, 
+                    'donate' => $data['money']
+                ]);
+            }
+            // Bảng user
+            if (empty($data['content'])) {
+                $data['content'] = 'Ủng hộ bộ công pháp';
+            }
+            $user->money = $user->money - $data['money'];
+            $user->total_donate = $user->total_donate + $data['money'];
+            $user->update();
+            
+            // Bảng donates
+            $donate = Donate::create([
+                'user_id' => $user->id,
+                'story_id' => $data['story_id'],
+                'money' => $data['money'],
+                'content' => $data['content']
+            ]);
+            // Bảng story
+            $story->total_donate = $story->total_donate + $data['money'];
+            $story->last_donate_id = $donate->id;
+            $story->update();
+            DB::commit();
+            return response()->json([
+                'status' => 1,
+                'data' => $donate,
+                'message' => 'Cảm ơn bạn đã đưa ra ủng hộ cho bộ công pháp này'
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -433,7 +544,8 @@ class StoriesController extends Controller
             'user_id' => 'Tài khoản',
             'story_id' => 'Tên truyện',
             'point_star' => 'Điểm bình chọn',
-            'content' => 'Nội dung đánh giá'
+            'content' => 'Nội dung đánh giá',
+            'money' => 'Số Linh Thạch',
         ];
     }
 

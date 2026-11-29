@@ -199,7 +199,7 @@ Route::group(['namespace' => 'App\Http\Controllers\Auth', 'middleware' => []], f
 
 
 // 'throttle:30,1', visit_website
-Route::group(['middleware' => ['throttle:30,1']], function () {
+Route::group(['middleware' => ['throttle:60,1']], function () {
     Route::get('/test_client', function (Request $request) {
         dd($request->ips());
         // $respones = downloadImageFromUrl('https://img.tripi.vn/cdn-cgi/image/width=700,height=700/https://gcs.tripi.vn/public-tripi/tripi-feed/img/482752AXp/anh-mo-ta.png', 'member/avatar/');
@@ -232,9 +232,11 @@ Route::group(['middleware' => ['throttle:30,1']], function () {
     Route::get('/total-chapter/{slug_total}', [CategoriesClientController::class, 'getTotalChapter'])->name('client.total-chapter');
 
     Route::get('/story/get-list-chapers', [StoriesClientController::class, 'getListChapers'])->name('api.story.chapers');
+    Route::get('/story/get-list-donates', [StoriesClientController::class, 'getListDonates'])->name('api.story.donates');
     Route::get('/story/top-rating', [StoriesClientController::class, 'getTopViewStories'])->name('story.top-rating');
     Route::get('/story/top-orders', [StoriesClientController::class, 'getTopOrderStories'])->name('story.top-orders');
     Route::post('/story/star-rating', [StoriesClientController::class, 'ratingStar'])->middleware(['auth', 'verified'])->name('story.rating');
+    Route::post('/story/donate', [StoriesClientController::class, 'donateStory'])->middleware(['auth', 'verified'])->name('story.donate');
     Route::get('/audio/{story_slug}', [StoriesClientController::class, 'audioStories'])->name('client.story.audio');
     Route::get('/{story_slug}', [StoriesClientController::class, 'index'])->name('client.story');
     // Lấy 20 chương truyện đầu tiên gộp nội dung thành 1 trang
@@ -299,12 +301,11 @@ Route::group(['middleware' => ['throttle:30,1']], function () {
     // ======================= Lịch sử mua chương =======================
     Route::get('/member/my-story/history-orders', [OrderController::class, 'historyOrders'])->name('member.history_orders');
     Route::get('/member/my-story/history-payments', [OrderController::class, 'historyPayments'])->name('member.history_payments');
-
 });
 
 // Member Action
 Route::group(['middleware' => ['throttle:20,1']], function () {
-      
+
     // Comment
     Route::get('/api/member/list-comment', [MemberCommentController::class, 'getListComments']);
     Route::post('/api/member/post-comment', [MemberCommentController::class, 'postComment']);
@@ -322,6 +323,4 @@ Route::group(['middleware' => ['throttle:20,1']], function () {
     // Handle story
     Route::post('/api/member/save-favorite-story', [MemberActionController::class, 'saveFavoriteStory']);
     Route::get('api/member/my-story', [MemberProfileController::class, 'callApiMyStory']);
-
-  
-    });
+});

@@ -50,6 +50,18 @@
                     <span class="text-[#d31f1f]">{{ $story['total_favorite'] }} Lưu</span>
 
                 </div>
+
+                <div class="story-info lg:text-[0.875rem] mb-2">
+                    {{-- <span class="text-[#dc3545] mr-2">1.538.521 chữ</span> --}}
+                    @if ($story['total_donate'] > 0)
+                        <span class="text-[#28a745] mr-2">Donate: {{ $story['total_donate'] }} LT</span>
+                    @endif
+
+                    @if ($story['total_money'] > 0)
+                        <span class="text-[#007bff] mr-2">Sale: {{ $story['total_money'] }} LT</span>
+                    @endif
+
+                </div>
                 {{-- <p class="text-[#28a745] mb-2">
                                 <span class="font-bold">0</span>
                                 Đề cử Linh Phiếu
@@ -73,12 +85,12 @@
                     </a>
                 </div>
                 <div class="interaction-btns flex flex-wrap">
-                    {{-- <a @click="showFormDonate" href="javascript:void(0)" title="Ủng hộ"
+                    <a @click="showFormDonate" href="javascript:void(0)" title="Ủng hộ"
                         class="btn-item sm:min-w-[130px] flex-1 sm:flex-none text-[#128c7e] hover:text-[#128c7e] flex flex-col justify-center items-center text-[0.875rem] rounded py-1 px-2 hover:shadow-[0_0.5em_0.5em_-0.3em_rgba(14,109,98,1)]"
                         modal-rs-target="modal_donate">
                         <i class="fa-solid fa-hand-holding-heart mb-2"></i>
                         <span class="text">Ủng hộ</span>
-                    </a> --}}
+                    </a>
                     <a @click="showFormStar" href="javascript:void(0)" title="Đánh giá"
                         class="btn-item sm:min-w-[130px] flex-1 sm:flex-none text-[#128c7e] hover:text-[#128c7e] flex flex-col justify-center items-center text-[0.875rem] rounded py-1 px-2 hover:shadow-[0_0.5em_0.5em_-0.3em_rgba(14,109,98,1)]"
                         :class="{ 'text-[#ffd700]': itemDetail.is_ratings > 0 }">
@@ -199,18 +211,18 @@
             </span>
             <p class="font-bold text-[#000] text-[1.3rem] p-4 border-b-[1px] border-solid border-[#ebebeb]">Ủng hộ
                 contributor</p>
-            <form action="https://blhvip.vn/send-donate-story" method="POST" class="form p-4 formValidation"
-                accept-charset="utf8" absolute="" data-success="NOTIFICATION.toastrMessageReload">
-                <input type="hidden" name="_token" value="3taJGLJRHP9gvIynLNwctFxeXK4GYxyGR1GdgZxB"> <input
-                    type="hidden" name="story" value="637">
+            <form @submit.prevent="handleDonate" action="" method="POST" class="form p-4 formValidation"
+                accept-charset="utf8">
+              
                 <p class="text font-bold mb-2">Số Linh Thạch</p>
-                <input type="number" name="amount" value="200" min="200" step="10" required="" placeholder="Nhập số Linh Thạch"
-                    class="form-control border border-solid border-[#ebebeb] bg-white rounded-md"/>
-                <p class="sub text-[#128c7e] text-[0.75rem] italic mb-4 mt-1">Mức ủng hộ tối thiểu 200LT và là bội số
+                <input type="number" name="money" v-model="donate.money" min="500" step="10" placeholder="Nhập số Linh Thạch"
+                    class="form-control border border-solid  bg-white rounded-md" :class="{ 'border-[#dc3545]': isDonate,  'border-[#ebebeb]': !isDonate}" />
+                <span v-if="isDonate" class="r-error-message block border border-[#dc3545] text-[#dc3545]" style="pointer-events: none; font-size: 14px; line-height: 16px; padding: 4px 32px 6px 18px; text-align: left; text-shadow: rgba(0, 0, 0, 0.19) 1px 1px; z-index: 10; animation: 0.3s ease-in-out 0s 1 normal forwards running openErrorMessage; position: absolute; border-radius: 5px; background: white; max-width: 80%; word-break: break-word; top: 136px; left: 16px;">Vui lòng nhập số lớn hơn hoặc bằng 500</span>
+                <p class="sub text-[#128c7e] text-[0.75rem] italic mb-4 mt-1">Mức ủng hộ tối thiểu 500LT và là bội số
                     của 10LT</p>
-                <p class="text font-bold mb-2">Lời nhắn (nếu có)</p>
-                <textarea
-                    class="form-control border border-solid border-[#ebebeb] bg-white rounded-md h-16 resize-none mb-4 w-full px-3 py-2"
+                <p class="text font-bold mb-2">Lời nhắn (Không viết quá 1000 ký tự)</p>
+                <textarea v-model="donate.content"
+                    class="form-control border border-solid border-[#128c7e] bg-white rounded-md h-16 resize-none mb-4 w-full px-3 py-2"
                     name="content"></textarea>
                 <button type="submit" class="btn btn-green !rounded">Gửi ủng hộ</button>
             </form>
@@ -228,6 +240,11 @@
         itemStar: {
             story_id: {{ $story['id'] }},
             point_star: 0,
+            content: ''
+        },
+        donate: {
+            story_id: {{ $story['id'] }},
+            money: 500,
             content: ''
         },
         errors: {},
@@ -292,6 +309,9 @@
                 if (this.tmpStars == 10) {
                     return 'Tuyệt đỉnh!!';
                 }
+            }, 
+            isDonate() {
+                return this.donate.money < 500;
             }
         },
         methods: {
@@ -346,6 +366,24 @@
                 }
                 // document.querySelector('div[modal-rs="modal-rating"]').classList.add("invisible", "pointer-events-none", "opacity-0");
             },
+            async handleDonate() {
+                if (this.donate < 500) {
+                    jAlertCLient("Số linh thạch ủng hộ phải lớn hơn hoặc bằng 500", 'danger');
+                    return;
+                }
+                let jsonData = await new RouteApi().post(`${this.apiUrl}/donate`, this.donate);
+                if (jsonData.status) {
+                    this.errors = {};
+                    jAlertCLient(jsonData.message, 'success');
+                    this.showDonate = false;
+                } else {
+                    if (jsonData.errors) {
+                        this.errors = jsonData.errors;
+                    }
+                    jAlertCLient(jsonData.message, 'danger');
+                }
+         
+            },
             async saveFavoriteStory() {
                 let jsonData = await new RouteApi().post(`${this.apiMemberUrl}/save-favorite-story`, {
                     story_id: this.itemDetail.id
@@ -359,7 +397,7 @@
             }
         },
         watch: {
-
+         
         },
     });
 </script>
