@@ -92,6 +92,7 @@ switch (mt_rand(1, 2)) {
                             lineHeight: styles.lineHeight + 'px',
                             fontFamily: styles.fontFamily
                         }"
+                        style="overflow-wrap: anywhere; word-break: break-word;"
                         v-html="chaper.content" class="s-content text-justify mt-4 published-content px-1">
                     </div>
                     {{-- affiliate --}}
