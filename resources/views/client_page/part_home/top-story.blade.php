@@ -78,7 +78,7 @@
                                             {{ ucwords($item['story_title']) }}
     
                                         </a>
-                                        @if (!empty($item['last_chapter_id']))
+                                        @if (!empty($item['chapter_position']))
                                             <a href="{{ route('client.chaper', ['story_slug' => $item['story_slug'], 'chaper_position' => $item['chapter_position']]) }}"
                                                 class=" line-clamp-1 text-[0.75rem] text-[#999] mt-[2px]"
                                                 title="{{ $item['chapter_title'] }}">{{ $item['chapter_title'] }}</a>

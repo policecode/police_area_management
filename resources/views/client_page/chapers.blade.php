@@ -29,6 +29,33 @@ switch (mt_rand(1, 2)) {
         type="text/css" />
     <link rel="stylesheet" href="{{ asset('assets/tech5scomment/theme/css/commentaf78.css?v=' . FVN_VERSION_LARAVEL) }}"
         type="text/css" />
+    {{-- Nghe chương (TTS chạy trên máy người đọc). CSS viết tay vì file Tailwind đã build sẵn không có class mới --}}
+    <style>
+        [v-cloak] { display: none !important; }
+        ::highlight(tts-reading) { background-color: rgba(255, 214, 102, 0.55); }
+        .tts-launch { margin: 12px 0 4px; }
+        .tts-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 6px; padding: 8px 14px; font-size: 15px; cursor: pointer; }
+        .tts-btn-primary { background: #128c7e; color: #fff; }
+        .tts-btn-primary:hover { background: #0e6d62; }
+        .tts-player { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(640px, calc(100% - 16px)); z-index: 1000;
+            background: #fff; color: #292e33; border: 1px solid #dcdcdc; border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+            padding: 10px 12px; font-family: Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.4; }
+        .tts-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+        .tts-title { font-weight: 600; color: #128c7e; }
+        .tts-status { color: #607d8b; font-size: 13px; margin-top: 2px; }
+        .tts-status.tts-error { color: #c62828; }
+        .tts-progress { height: 6px; background: #e6e6e6; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+        .tts-progress > div { height: 100%; background: #128c7e; transition: width .2s; }
+        .tts-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+        .tts-icon { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #dcdcdc; background: #f7f7f7; color: #333;
+            display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+        .tts-icon:disabled { opacity: .4; cursor: default; }
+        .tts-icon.tts-main { width: 44px; height: 44px; background: #128c7e; border-color: #128c7e; color: #fff; font-size: 16px; }
+        .tts-icon.tts-close { width: 28px; height: 28px; background: transparent; border: 0; color: #888; }
+        .tts-select { height: 34px; border: 1px solid #dcdcdc; border-radius: 6px; padding: 0 6px; background: #fff; color: #333; }
+        .tts-select.tts-voice { max-width: 180px; }
+        .tts-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #555; }
+    </style>
 @endsection
 @section('content')
     <script>
@@ -86,7 +113,14 @@ switch (mt_rand(1, 2)) {
                             {{ dateFormat($chaper['created_at']) }}</span>
                     </p>
 
-                    <div v-if="isAffiliate"
+                    {{-- Nghe chương: chỉ hiện khi nội dung đang được hiển thị (không phải khối affiliate) --}}
+                    <div v-if="isAffiliate && !tts.open && (tts.modelOk || tts.speechOk)" v-cloak class="tts-launch">
+                        <button type="button" class="tts-btn tts-btn-primary" @click="ttsOpen">
+                            <i class="fa-solid fa-headphones"></i> Nghe chương
+                        </button>
+                    </div>
+
+                    <div v-if="isAffiliate" ref="chapterContent"
                         :style="{
                             fontSize: styles.fontSize + 'px',
                             lineHeight: styles.lineHeight + 'px',
@@ -443,6 +477,50 @@ switch (mt_rand(1, 2)) {
         </div>
         {{-- Combo Mua chuowng End --}}
 
+        {{-- Thanh điều khiển Nghe chương --}}
+        <div v-if="tts.open" v-cloak class="tts-player">
+            <div class="tts-row">
+                <div>
+                    <div class="tts-title"><i class="fa-solid fa-headphones"></i> Nghe chương</div>
+                    <div class="tts-status" :class="{ 'tts-error': tts.error }">@{{ ttsStatusText }}</div>
+                    <div v-if="tts.notice && !tts.error" class="tts-status">@{{ tts.notice }}</div>
+                </div>
+                <button type="button" class="tts-icon tts-close" title="Đóng" @click="ttsClose">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div v-if="tts.state === 'loading'" class="tts-progress">
+                <div :style="{ width: Math.round(tts.progress * 100) + '%' }"></div>
+            </div>
+            <div v-else class="tts-controls">
+                <button type="button" class="tts-icon" title="Đoạn trước" @click="ttsSeek(-1)" :disabled="!ttsActive">
+                    <i class="fa-solid fa-backward-step"></i>
+                </button>
+                <button type="button" class="tts-icon tts-main" :title="ttsPlaying ? 'Tạm dừng' : 'Nghe'" @click="ttsToggle">
+                    <i :class="ttsPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play'"></i>
+                </button>
+                <button type="button" class="tts-icon" title="Đoạn sau" @click="ttsSeek(1)" :disabled="!ttsActive">
+                    <i class="fa-solid fa-forward-step"></i>
+                </button>
+                <button type="button" class="tts-icon" title="Dừng" @click="ttsStop" :disabled="!ttsActive">
+                    <i class="fa-solid fa-stop"></i>
+                </button>
+                <select v-model="tts.voiceKey" @change="ttsSetVoice" class="tts-select tts-voice" title="Giọng đọc">
+                    <optgroup v-if="tts.modelOk" :label="'Giọng AI (lần đầu tải ~' + tts.downloadMb + ' MB)'">
+                        <option v-for="v in tts.modelVoices" :value="'m:' + v.id">@{{ v.name }}</option>
+                    </optgroup>
+                    <optgroup v-if="tts.speechOk" label="Giọng có sẵn của máy">
+                        <option v-for="v in tts.deviceVoices" :value="'s:' + v.id">@{{ v.name }}</option>
+                        <option v-if="!tts.deviceVoices.length" value="s:">Giọng mặc định</option>
+                    </optgroup>
+                </select>
+                <select v-model.number="tts.speed" @change="ttsSetSpeed" class="tts-select" title="Tốc độ đọc">
+                    <option v-for="s in [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5]" :value="s">@{{ s }}x</option>
+                </select>
+                <label class="tts-check"><input type="checkbox" v-model="tts.autoNext" @change="ttsSaveAutoNext"> Tự sang chương sau</label>
+            </div>
+        </div>
+
     </div>
 
     {{-- Comment Start --}}
@@ -470,7 +548,18 @@ switch (mt_rand(1, 2)) {
     {{-- Quảng cáo adsense End --}}
 
     {{-- <a id="scroll-to-top-btn" class="bottom-right"><i class="fas fa-angle-double-up"></i></a> --}}
+    @php($ttsConfig = \App\Http\Helpers\TtsHelper::clientConfig())
+    @if ($ttsConfig)
+        <script src="{{ asset('assets_global/js/tts/chapter-tts.js?v=' . FVN_VERSION_LARAVEL) }}"></script>
+    @endif
     <script>
+        // Nghe chương: bộ phát và danh sách đoạn để ngoài Vue (Vue 2 sẽ biến AudioContext, Range... thành reactive nếu để trong data)
+        var TTS_CONFIG = {{ Illuminate\Support\Js::from($ttsConfig) }};
+        var TTS_MODEL_OK = !!(TTS_CONFIG && TTS_CONFIG.assets && window.ChapterTTS && ChapterTTS.isSupported());
+        var TTS_SPEECH_OK = !!(TTS_CONFIG && window.WebSpeechTTS && WebSpeechTTS.isSupported());
+        var ttsEngines = {}; // model: giọng AI chạy trên máy, speech: giọng có sẵn của hệ điều hành
+        var chapterTts = null; // bộ đang dùng
+        var ttsParagraphs = [];
         var vue_chapter_app = {
             loading: false,
             show_setting: false,
@@ -519,6 +608,27 @@ switch (mt_rand(1, 2)) {
             apiUrl: FVN_LARAVEL_HOME + '/read',
             apiMember: FVN_LARAVEL_HOME + '/api/member',
             pointInTime: null,
+            link_next: {{ Illuminate\Support\Js::from($link_next) }},
+            tts: {
+                open: false,
+                state: 'idle', // idle | loading | buffering | playing | paused
+                status: '',
+                progress: 0,
+                paragraph: -1,
+                total: 0,
+                error: '',
+                notice: '',
+                ended: false,
+                needTap: false,
+                modelOk: TTS_MODEL_OK,
+                speechOk: TTS_SPEECH_OK,
+                downloadMb: TTS_CONFIG ? TTS_CONFIG.downloadMb : 0,
+                modelVoices: window.ChapterTTS ? ChapterTTS.VOICES : [],
+                deviceVoices: [],
+                voiceKey: '', // 'm:<id>' giọng AI, 's:<voiceURI>' giọng của máy
+                speed: Number(LocalStorageHelper.get('tts_speed', 1)),
+                autoNext: LocalStorageHelper.get('tts_auto_next', '1') === '1',
+            },
         };
         var appChapter = new Vue({
             el: '#app_chapter',
@@ -526,6 +636,7 @@ switch (mt_rand(1, 2)) {
             mounted: function() {
                 this.addViewStory();
                 this.addHistoryReadStory();
+                this.ttsAutoStart();
             },
             computed: {
                 isAffiliate() {
@@ -534,9 +645,215 @@ switch (mt_rand(1, 2)) {
                     } else {
                         return false;
                     }
+                },
+                ttsActive() {
+                    return ['playing', 'buffering', 'paused'].includes(this.tts.state);
+                },
+                ttsPlaying() {
+                    return this.tts.state === 'playing' || this.tts.state === 'buffering';
+                },
+                ttsLocked() {
+                    // Chương trả phí chưa mua: nội dung chỉ là phần xem trước
+                    return this.chaper.money > 0 && !this.chaper.unlocked_content;
+                },
+                ttsStatusText() {
+                    const t = this.tts;
+                    const pos = `đoạn ${t.paragraph + 1}/${t.total}`;
+                    if (t.error) return t.error;
+                    if (t.needTap) return 'Bấm ▶ để nghe tiếp chương này';
+                    if (t.state === 'loading') return t.status || 'Đang chuẩn bị giọng đọc...';
+                    if (t.state === 'buffering') return t.paragraph >= 0 ? `Đang tạo giọng đọc (${pos})...` : 'Đang tạo giọng đọc...';
+                    if (t.state === 'playing') return `Đang đọc ${pos}`;
+                    if (t.state === 'paused') return `Tạm dừng ở ${pos}`;
+                    if (t.ended) return this.ttsLocked ? 'Hết phần xem trước. Mua chương để nghe tiếp.' : 'Đã đọc hết chương';
+                    if (t.paragraph >= 0) return `Đã dừng ở ${pos}. Bấm ▶ để nghe tiếp.`;
+                    if (t.voiceKey.startsWith('s:')) return 'Bấm ▶ để nghe bằng giọng đọc của máy.';
+                    return `Bấm ▶ để nghe. Lần đầu sẽ tải giọng AI (khoảng ${t.downloadMb} MB), các lần sau mở ngay.`;
                 }
             },
             methods: {
+                // ================= Nghe chương (TTS chạy trên máy người đọc) =================
+                ttsDefaultKey() {
+                    let key = String(LocalStorageHelper.get('tts_voice', ''));
+                    if (/^\d+$/.test(key)) key = 'm:' + key; // giá trị lưu từ bản thử nghiệm
+                    const modelFailed = sessionStorage.getItem('tts_model_failed') === '1';
+                    if (key.startsWith('m:') && this.tts.modelOk && !(modelFailed && this.tts.speechOk)) return key;
+                    if (key.startsWith('s:') && this.tts.speechOk) return key;
+                    return this.tts.modelOk && !(modelFailed && this.tts.speechOk) ? 'm:1' : 's:';
+                },
+                // Trả về bộ đọc ứng với giọng đang chọn (tạo nếu chưa có)
+                ttsEngine() {
+                    if (!this.tts.voiceKey) this.tts.voiceKey = this.ttsDefaultKey();
+                    const key = this.tts.voiceKey;
+                    const mode = key.startsWith('m:') ? 'model' : 'speech';
+                    let engine = ttsEngines[mode];
+                    if (!engine) {
+                        engine = mode === 'model' ?
+                            new ChapterTTS({ workerUrl: TTS_CONFIG.workerUrl, assets: TTS_CONFIG.assets }) :
+                            new WebSpeechTTS();
+                        engine.on = this.ttsHandlers(engine);
+                        ttsEngines[mode] = engine;
+                    }
+                    engine.voiceId = mode === 'model' ? Number(key.slice(2)) : (key.slice(2) || null);
+                    engine.speed = this.tts.speed;
+                    chapterTts = engine;
+                    return engine;
+                },
+                ttsHandlers(engine) {
+                    // Bỏ qua sự kiện của bộ đọc không còn được dùng (vd. model tải xong sau khi đã đổi sang giọng của máy)
+                    const mine = (fn) => (...args) => {
+                        if (chapterTts === engine) fn(...args);
+                    };
+                    return {
+                        status: mine((text, progress) => {
+                            this.tts.status = text;
+                            if (progress !== null) this.tts.progress = progress;
+                        }),
+                        state: mine((s) => {
+                            this.tts.state = s;
+                        }),
+                        paragraph: mine((i) => {
+                            this.tts.paragraph = i;
+                            this.tts.needTap = false;
+                            if (ttsParagraphs[i]) ChapterTTS.scrollToRange(ttsParagraphs[i].range);
+                        }),
+                        end: mine(() => this.ttsOnEnd()),
+                        error: mine((message) => {
+                            this.tts.error = 'Lỗi giọng đọc: ' + message;
+                        }),
+                        blocked: mine(() => {
+                            this.tts.needTap = true;
+                        }),
+                    };
+                },
+                ttsLoadDeviceVoices() {
+                    if (!this.tts.speechOk) return Promise.resolve([]);
+                    if (!this._ttsVoices) {
+                        this._ttsVoices = WebSpeechTTS.vietnameseVoices().then((list) => {
+                            this.tts.deviceVoices = list.map((v) => ({ id: v.voiceURI, name: WebSpeechTTS.voiceLabel(v) }));
+                            return this.tts.deviceVoices;
+                        });
+                    }
+                    return this._ttsVoices;
+                },
+                ttsOpen() {
+                    if (!this.tts.modelOk && !this.tts.speechOk) {
+                        jAlertCLient('Trình duyệt này chưa hỗ trợ nghe chương. Hãy dùng Chrome, Edge, Firefox hoặc Safari bản mới.', 'danger');
+                        return;
+                    }
+                    this.tts.open = true;
+                    this.ttsLoadDeviceVoices();
+                    this.ttsPlay(0);
+                },
+                async ttsPlay(start) {
+                    const engine = this.ttsEngine();
+                    engine.unlockAudio(); // phải gọi trước mọi await, ngay trong sự kiện bấm
+                    this.tts.error = '';
+                    this.tts.ended = false;
+                    this.tts.needTap = false;
+                    await this.$nextTick();
+                    ttsParagraphs = this.$refs.chapterContent ? ChapterTTS.collectParagraphs(this.$refs.chapterContent) : [];
+                    this.tts.total = ttsParagraphs.length;
+                    if (!ttsParagraphs.length) {
+                        this.tts.error = 'Chương này không có nội dung để đọc';
+                        return;
+                    }
+                    try {
+                        await engine.play(ttsParagraphs, start);
+                        // Giọng của máy: hiện đúng giọng đã được chọn tự động
+                        if (engine.mode === 'speech' && chapterTts === engine && engine.voiceId) this.tts.voiceKey = 's:' + engine.voiceId;
+                    } catch (e) {
+                        if (chapterTts !== engine) return; // đã đổi sang giọng khác trong lúc tải
+                        if (engine.mode === 'model' && (await this.ttsLoadDeviceVoices()).length) {
+                            // Không tải / chạy được model: dùng giọng của máy, lần sau trong phiên này không thử lại
+                            sessionStorage.setItem('tts_model_failed', '1');
+                            this.tts.notice = 'Không tải được giọng AI (' + e.message + '), đang dùng giọng của máy.';
+                            this.tts.voiceKey = 's:';
+                            return this.ttsPlay(start);
+                        }
+                        this.tts.error = (engine.mode === 'model' ? 'Không tải được giọng đọc: ' : '') + e.message;
+                    }
+                },
+                ttsToggle() {
+                    const engine = this.ttsEngine();
+                    if (this.tts.needTap) {
+                        engine.unlockAudio();
+                        if (engine.state === 'paused') engine.resume();
+                        this.tts.needTap = false;
+                    } else if (this.ttsPlaying) {
+                        engine.pause();
+                    } else if (this.tts.state === 'paused') {
+                        engine.unlockAudio();
+                        engine.resume();
+                    } else if (this.tts.state === 'idle') {
+                        const from = !this.tts.ended && this.tts.paragraph >= 0 ? this.tts.paragraph : 0;
+                        this.ttsPlay(from);
+                    }
+                },
+                ttsSeek(delta) {
+                    if (!chapterTts || !this.ttsActive) return;
+                    chapterTts.seek(Math.max(0, this.tts.paragraph) + delta);
+                },
+                ttsStop() {
+                    if (chapterTts) chapterTts.stop();
+                },
+                ttsClose() {
+                    this.ttsStop();
+                    this.tts.open = false;
+                    this.tts.needTap = false;
+                },
+                ttsSetVoice() {
+                    const key = this.tts.voiceKey;
+                    LocalStorageHelper.set('tts_voice', key);
+                    if (key.startsWith('m:')) sessionStorage.removeItem('tts_model_failed');
+                    this.tts.notice = '';
+                    const old = chapterTts;
+                    const wasOn = this.ttsActive || this.tts.state === 'loading';
+                    const from = Math.max(0, this.tts.paragraph);
+                    const engine = this.ttsEngine();
+                    if (old && old !== engine) {
+                        // Đổi giữa giọng AI và giọng của máy: dừng bộ cũ, đọc tiếp bằng bộ mới
+                        old.stop();
+                        this.tts.state = 'idle';
+                        if (wasOn) this.ttsPlay(from);
+                    } else {
+                        engine.setVoice(engine.voiceId);
+                    }
+                },
+                ttsSetSpeed() {
+                    LocalStorageHelper.set('tts_speed', this.tts.speed);
+                    this.ttsEngine().setSpeed(this.tts.speed);
+                },
+                ttsSaveAutoNext() {
+                    LocalStorageHelper.set('tts_auto_next', this.tts.autoNext ? '1' : '0');
+                },
+                ttsOnEnd() {
+                    this.tts.ended = true;
+                    this.tts.paragraph = -1;
+                    if (this.tts.autoNext && !this.ttsLocked && this.link_next && this.link_next !== '#') {
+                        sessionStorage.setItem('tts_autoplay', '1');
+                        location.href = this.link_next;
+                    }
+                },
+                ttsAutoStart() {
+                    // Vừa nghe hết chương trước và bật "Tự sang chương sau"
+                    if (sessionStorage.getItem('tts_autoplay') !== '1') return;
+                    sessionStorage.removeItem('tts_autoplay');
+                    if (!this.isAffiliate || !(this.tts.modelOk || this.tts.speechOk)) return;
+                    this.tts.open = true;
+                    this.ttsLoadDeviceVoices();
+                    this.ttsPlay(0).then(() => {
+                        // Trình duyệt có thể chặn phát âm thanh khi chưa có thao tác trên trang mới: nhờ người đọc bấm ▶
+                        // (giọng của máy báo qua sự kiện blocked)
+                        setTimeout(() => {
+                            const engine = chapterTts;
+                            if (engine && engine.mode === 'model' && engine.ctx && engine.ctx.state === 'suspended' &&
+                                this.tts.state !== 'paused') this.tts.needTap = true;
+                        }, 1000);
+                    });
+                },
+                // ================= Hết phần Nghe chương =================
+
                 isAuthLogin() {
                     if (!this.user) {
                         jAlertCLient("Đăng nhập tài khoản", 'danger');
