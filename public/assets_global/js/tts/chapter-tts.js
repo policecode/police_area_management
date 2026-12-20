@@ -78,6 +78,8 @@
   }
 
   const noopHandlers = () => ({ status() {}, state() {}, paragraph() {}, end() {}, error() {}, blocked() {} });
+  const isOutOfMemory = (err) => /out of memory|\bOOM\b/i.test(String((err && err.message) || err));
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   // Giọng AI chạy trên máy (TinyVoca-Vi qua Web Worker + Web Audio)
   class ChapterTTS {
@@ -158,23 +160,62 @@
     load() {
       if (this.readyPromise) return this.readyPromise;
       this._setState('loading');
-      this.readyPromise = new Promise((resolve, reject) => {
+      const token = (this._loadToken = {});
+      const released = () => token !== this._loadToken;
+      const never = () => new Promise(() => {}); // đã release(): bỏ lượt tải này, không báo lỗi
+      const ready = this._startWorker().catch((err) => {
+        if (released()) return never();
+        // Trình duyệt (nhất là trên iPhone) có thể chưa kịp trả lại bộ nhớ của chương vừa nghe: chờ một chút rồi thử lại
+        if (!isOutOfMemory(err)) throw err;
+        this._killWorker();
+        this.on.status('Đang chờ trình duyệt giải phóng bộ nhớ...', null);
+        return sleep(2500).then(() => (released() ? never() : this._startWorker()));
+      });
+      this.readyPromise = ready;
+      ready.then(
+        () => this._setState('idle'),
+        () => {
+          if (this.readyPromise !== ready) return; // đã giải phóng / tải lại trong lúc chờ
+          this.readyPromise = null;
+          this._killWorker();
+          this._setState('idle');
+        }
+      );
+      return ready;
+    }
+
+    _startWorker() {
+      return new Promise((resolve, reject) => {
         this._initDone = { resolve, reject };
         this.worker = new Worker(this.workerUrl);
         this.worker.onmessage = ({ data }) => this._onMessage(data);
         this.worker.onerror = (e) => reject(new Error(e.message || 'Không khởi động được bộ đọc'));
         this.worker.postMessage({ type: 'init', assets: this.assets });
       });
-      this.readyPromise.then(
-        () => this._setState('idle'),
-        () => {
-          this.readyPromise = null;
-          if (this.worker) this.worker.terminate();
-          this.worker = null;
-          this._setState('idle');
-        }
-      );
-      return this.readyPromise;
+    }
+
+    _killWorker() {
+      if (this.worker) this.worker.terminate();
+      this.worker = null;
+    }
+
+    /**
+     * Giải phóng toàn bộ (worker + bộ nhớ WASM của model, AudioContext). Gọi khi rời trang: nếu không, trang cũ
+     * (trình duyệt còn giữ để bấm "quay lại") vẫn giữ vài trăm MB và sau vài chương trang mới không còn bộ nhớ.
+     * Lần phát sau sẽ tự tải lại (từ cache nên nhanh).
+     */
+    release() {
+      this.stop();
+      this._loadToken = null; // lượt tải đang dở (nếu có) bị bỏ, không báo lỗi
+      this._initDone = null;
+      this.readyPromise = null;
+      this._killWorker();
+      if (this.ctx) {
+        this.ctx.onstatechange = null;
+        this.ctx.close().catch(() => {});
+        this.ctx = null;
+      }
+      this._setState('idle');
     }
 
     _onMessage(data) {
@@ -183,7 +224,7 @@
           this.on.status(data.text, data.progress);
           break;
         case 'ready':
-          this._initDone.resolve(data);
+          if (this._initDone) this._initDone.resolve(data);
           break;
         case 'chunk':
           if (data.gen === this.gen) this._schedule(data.id, data.audio);
@@ -196,7 +237,7 @@
           break;
         case 'error':
           if (data.id === undefined) {
-            this._initDone.reject(new Error(data.message));
+            if (this._initDone) this._initDone.reject(new Error(data.message));
           } else if (data.gen === this.gen) {
             this.stop();
             this.on.error(data.message);

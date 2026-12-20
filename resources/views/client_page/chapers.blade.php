@@ -33,7 +33,7 @@ switch (mt_rand(1, 2)) {
     <style>
         [v-cloak] { display: none !important; }
         ::highlight(tts-reading) { background-color: rgba(255, 214, 102, 0.55); }
-        .tts-launch { margin: 12px 0 4px; }
+        .tts-launch { margin: 12px 0 4px; display: flex; flex-wrap: wrap; gap: 8px; }
         .tts-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 6px; padding: 8px 14px; font-size: 15px; cursor: pointer; }
         .tts-btn-primary { background: #128c7e; color: #fff; }
         .tts-btn-primary:hover { background: #0e6d62; }
@@ -54,7 +54,33 @@ switch (mt_rand(1, 2)) {
         .tts-icon.tts-close { width: 28px; height: 28px; background: transparent; border: 0; color: #888; }
         .tts-select { height: 34px; border: 1px solid #dcdcdc; border-radius: 6px; padding: 0 6px; background: #fff; color: #333; }
         .tts-select.tts-voice { max-width: 180px; }
-        .tts-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #555; }
+        .tts-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #555; white-space: nowrap; }
+        .tts-check input { width: auto; flex: none; margin: 0; }
+        /* Thay thế cụm từ */
+        .rp-mark { background-color: #ffe066; color: #292e33; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+        .rp-btn-light { background: #eef2f3; color: #333; border: 1px solid #dcdcdc; }
+        .rp-btn-light:hover { background: #e2e7e9; }
+        .rp-btn-light:disabled { opacity: .5; cursor: default; }
+        .rp-badge { background: #128c7e; color: #fff; border-radius: 10px; padding: 0 7px; font-size: 12px; line-height: 18px; }
+        .rp-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1100; background: rgba(0, 0, 0, .35);
+            display: flex; align-items: center; justify-content: center; padding: 8px; }
+        .rp-panel { width: min(560px, 100%); max-height: calc(100vh - 16px); overflow: auto; background: #fff; color: #292e33;
+            border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); padding: 12px 14px;
+            font-family: Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.4; }
+        .rp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .rp-title { font-weight: 600; font-size: 16px; color: #128c7e; }
+        .rp-hint { color: #607d8b; font-size: 13px; margin: 4px 0 10px; }
+        .rp-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+        .rp-row .rp-check { width: 18px; height: 18px; flex: none; margin: 0; }
+        /* cỡ chữ 16px: iPhone không tự phóng to trang khi bấm vào ô nhập */
+        .rp-row .rp-input { flex: 1 1 0; min-width: 0; width: auto; height: 36px; border: 1px solid #dcdcdc; border-radius: 6px;
+            padding: 0 8px; font-size: 16px; background: #fff; color: #333; }
+        .rp-row .rp-input:focus { border-color: #128c7e; outline: none; }
+        .rp-arrow { flex: none; color: #999; font-size: 12px; }
+        .rp-del { flex: none; width: 32px; height: 32px; border: 0; background: transparent; color: #c62828; cursor: pointer; }
+        .rp-add { border: 1px dashed #128c7e; border-radius: 6px; background: transparent; color: #128c7e; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+        .rp-status { margin-top: 10px; font-size: 13px; color: #128c7e; }
+        .rp-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
     </style>
 @endsection
 @section('content')
@@ -72,7 +98,7 @@ switch (mt_rand(1, 2)) {
         <section class="py-4 read-stories">
             <div class="container chapter-content-container chapter-page-apply" style="">
                 <div class="box-control py-3 flex justify-center">
-                    <a href="{{ $link_prev }}" title="Chương trước"
+                    <a href="{{ $link_prev }}" title="Chương trước (phím ←)"
                         class="btn btn-control xl:text-[1.25rem] text-white !rounded bg-[#128c7e] xl:py-2 xl:px-4 hover:bg-[#0e6d62] hover:text-white">
                         <i class="fa-solid fa-angle-left mr-2"></i>
                         <span class="sm:block" hidden>Chương trước</span>
@@ -81,7 +107,7 @@ switch (mt_rand(1, 2)) {
                         class="btn show-chapter__list !rounded xl:py-2 xl:px-4 text-white bg-[#6c757d] mx-1 text-[1.25rem] cursor-pointer btn-show-list-chapter-page">
                         <i class="fa-solid fa-table-list"></i>
                     </span>
-                    <a href="{{ $link_next }}" title="Chương tiếp"
+                    <a href="{{ $link_next }}" title="Chương tiếp (phím →)"
                         class="btn btn-control xl:text-[1.25rem] text-white !rounded bg-[#128c7e] xl:py-2 xl:px-4 hover:bg-[#0e6d62] hover:text-white">
                         <span class="sm:block" hidden>Chương tiếp</span>
                         <i class="fa-solid fa-angle-right ml-2"></i>
@@ -113,10 +139,14 @@ switch (mt_rand(1, 2)) {
                             {{ dateFormat($chaper['created_at']) }}</span>
                     </p>
 
-                    {{-- Nghe chương: chỉ hiện khi nội dung đang được hiển thị (không phải khối affiliate) --}}
-                    <div v-if="isAffiliate && !tts.open && (tts.modelOk || tts.speechOk)" v-cloak class="tts-launch">
-                        <button type="button" class="tts-btn tts-btn-primary" @click="ttsOpen">
+                    {{-- Nghe chương, Thay thế cụm từ: chỉ hiện khi nội dung đang được hiển thị (không phải khối affiliate) --}}
+                    <div v-if="isAffiliate" v-cloak class="tts-launch">
+                        <button v-if="!tts.open && (tts.modelOk || tts.speechOk)" type="button" class="tts-btn tts-btn-primary" @click="ttsOpen">
                             <i class="fa-solid fa-headphones"></i> Nghe chương
+                        </button>
+                        <button type="button" class="tts-btn rp-btn-light" @click="replaceOpen" title="Thay thế cụm từ trong chương">
+                            <i class="fa-solid fa-right-left"></i> Thay thế cụm từ
+                            <span v-if="replace.active && replace.count" class="rp-badge" title="Số chỗ đã thay trong chương">@{{ replace.count }}</span>
                         </button>
                     </div>
 
@@ -186,7 +216,7 @@ switch (mt_rand(1, 2)) {
                     <p class="text-[#128c7e]">Lượt xem: {{ $chaper['view'] }}</p>
                 </div>
                 <div class="box-control py-3 flex flex-wrap justify-center">
-                    <a href="{{ $link_prev }}" title="Chương trước"
+                    <a href="{{ $link_prev }}" title="Chương trước (phím ←)"
                         class="btn btn-control xl:text-[1.25rem] text-white !rounded bg-[#128c7e] xl:py-2 xl:px-4 hover:bg-[#0e6d62] hover:text-white">
                         <i class="fa-solid fa-angle-left mr-2"></i>
                         <span class="sm:block" hidden>Chương trước</span>
@@ -195,7 +225,7 @@ switch (mt_rand(1, 2)) {
                         class="btn show-chapter__list !rounded xl:py-2 xl:px-4 text-white bg-[#6c757d] mx-1 text-[1.25rem] cursor-pointer btn-show-list-chapter-page">
                         <i class="fa-solid fa-table-list"></i>
                     </span>
-                    <a href="{{ $link_next }}" title="Chương tiếp"
+                    <a href="{{ $link_next }}" title="Chương tiếp (phím →)"
                         class="btn btn-control xl:text-[1.25rem] text-white !rounded bg-[#128c7e] xl:py-2 xl:px-4 hover:bg-[#0e6d62] hover:text-white">
                         <span class="sm:block" hidden>Chương tiếp</span>
                         <i class="fa-solid fa-angle-right ml-2"></i>
@@ -330,6 +360,9 @@ switch (mt_rand(1, 2)) {
                     <a @click="show_setting = true" href="javascript:void(0)"
                         class="item-action show-chapter-theme-setting" title="Cài đặt giao diện">
                         <i class="fa-solid fa-gear"></i>
+                    </a>
+                    <a @click="replaceOpen" href="javascript:void(0)" class="item-action" title="Thay thế cụm từ">
+                        <i class="fa-solid fa-right-left"></i>
                     </a>
                     <a @click="scrollTarget" href="javascript:void(0)" class="item-action scroll-to-commnet-box"
                         title="Bình luận truyện">
@@ -521,6 +554,45 @@ switch (mt_rand(1, 2)) {
             </div>
         </div>
 
+        {{-- Thay thế cụm từ (danh sách lưu ở localStorage, xem public/assets_global/js/chapter-replace.js) --}}
+        <div v-if="replace.open" v-cloak class="rp-backdrop" @click.self="replace.open = false" @keydown.esc="replace.open = false">
+            <div class="rp-panel" role="dialog" aria-label="Thay thế cụm từ">
+                <div class="rp-head">
+                    <div class="rp-title"><i class="fa-solid fa-right-left"></i> Thay thế cụm từ</div>
+                    <button type="button" class="tts-icon tts-close" title="Đóng" @click="replace.open = false">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <p class="rp-hint">
+                    Tích chọn cụm từ muốn thay rồi bấm "Áp dụng". Danh sách được lưu trên trình duyệt này, riêng cho truyện này,
+                    và tự áp dụng cho các chương sau cho tới khi bấm "Xem bản gốc".
+                </p>
+                <div v-for="(rule, i) in replace.rules" :key="rule.id" class="rp-row">
+                    <input type="checkbox" v-model="rule.on" class="rp-check" title="Thay cụm từ này trong chương">
+                    <input type="text" v-model="rule.from" class="rp-input" placeholder="Cụm từ cũ" maxlength="100"
+                        @keydown.enter.prevent="replaceApply">
+                    <i class="fa-solid fa-arrow-right rp-arrow"></i>
+                    <input type="text" v-model="rule.to" class="rp-input" placeholder="Cụm từ mới" maxlength="100"
+                        @keydown.enter.prevent="replaceApply">
+                    <button type="button" class="rp-del" title="Xóa cụm từ" @click="replaceRemove(i)">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+                <button v-if="replace.rules.length < replaceMax" type="button" class="rp-add" @click="replaceAdd">
+                    <i class="fa-solid fa-plus"></i> Thêm cụm từ
+                </button>
+                <div v-if="replace.message" class="rp-status">@{{ replace.message }}</div>
+                <div class="rp-actions">
+                    <button type="button" class="tts-btn rp-btn-light" @click="replaceRestore" :disabled="!replace.active">
+                        <i class="fa-solid fa-rotate-left"></i> Xem bản gốc
+                    </button>
+                    <button type="button" class="tts-btn tts-btn-primary" @click="replaceApply">
+                        <i class="fa-solid fa-check"></i> Áp dụng
+                    </button>
+                </div>
+            </div>
+        </div>
+
     </div>
 
     {{-- Comment Start --}}
@@ -548,6 +620,7 @@ switch (mt_rand(1, 2)) {
     {{-- Quảng cáo adsense End --}}
 
     {{-- <a id="scroll-to-top-btn" class="bottom-right"><i class="fas fa-angle-double-up"></i></a> --}}
+    <script src="{{ asset('assets_global/js/chapter-replace.js?v=' . FVN_VERSION_LARAVEL) }}"></script>
     @php($ttsConfig = \App\Http\Helpers\TtsHelper::clientConfig())
     @if ($ttsConfig)
         <script src="{{ asset('assets_global/js/tts/chapter-tts.js?v=' . FVN_VERSION_LARAVEL) }}"></script>
@@ -560,6 +633,8 @@ switch (mt_rand(1, 2)) {
         var ttsEngines = {}; // model: giọng AI chạy trên máy, speech: giọng có sẵn của hệ điều hành
         var chapterTts = null; // bộ đang dùng
         var ttsParagraphs = [];
+        var replaceNextId = 1; // khóa cho từng dòng trong bảng Thay thế cụm từ
+        var REPLACE_STORY = {{ (int) $story['id'] }}; // danh sách cụm từ lưu riêng cho từng truyện
         var vue_chapter_app = {
             loading: false,
             show_setting: false,
@@ -608,6 +683,7 @@ switch (mt_rand(1, 2)) {
             apiUrl: FVN_LARAVEL_HOME + '/read',
             apiMember: FVN_LARAVEL_HOME + '/api/member',
             pointInTime: null,
+            link_prev: {{ Illuminate\Support\Js::from($link_prev) }},
             link_next: {{ Illuminate\Support\Js::from($link_next) }},
             tts: {
                 open: false,
@@ -629,6 +705,13 @@ switch (mt_rand(1, 2)) {
                 speed: Number(LocalStorageHelper.get('tts_speed', 1)),
                 autoNext: LocalStorageHelper.get('tts_auto_next', '1') === '1',
             },
+            replace: {
+                open: false,
+                rules: ChapterReplace.loadRules(REPLACE_STORY).map((r) => Object.assign({ id: replaceNextId++ }, r)),
+                active: ChapterReplace.isActive(REPLACE_STORY), // đã bấm "Áp dụng" (giữ cho các chương sau của truyện này)
+                count: 0, // số chỗ đã thay trong chương này
+                message: '',
+            },
         };
         var appChapter = new Vue({
             el: '#app_chapter',
@@ -636,7 +719,15 @@ switch (mt_rand(1, 2)) {
             mounted: function() {
                 this.addViewStory();
                 this.addHistoryReadStory();
+                if (this.replace.active) this.replaceRun(); // trước khi tự đọc tiếp, để giọng đọc dùng nội dung đã thay
                 this.ttsAutoStart();
+                document.addEventListener('keydown', this.onChapterKeydown);
+                // Rời trang (sang chương khác, đóng tab): trả lại bộ nhớ của giọng AI.
+                // Trình duyệt giữ trang cũ để bấm "quay lại", nếu không giải phóng thì mỗi chương lại chiếm thêm bộ nhớ.
+                window.addEventListener('pagehide', this.ttsReleaseAll);
+                window.addEventListener('pageshow', (e) => {
+                    if (e.persisted) Object.assign(this.tts, { state: 'idle', needTap: false, status: '' });
+                });
             },
             computed: {
                 isAffiliate() {
@@ -648,6 +739,9 @@ switch (mt_rand(1, 2)) {
                 },
                 ttsActive() {
                     return ['playing', 'buffering', 'paused'].includes(this.tts.state);
+                },
+                replaceMax() {
+                    return ChapterReplace.MAX_RULES;
                 },
                 ttsPlaying() {
                     return this.tts.state === 'playing' || this.tts.state === 'buffering';
@@ -672,6 +766,24 @@ switch (mt_rand(1, 2)) {
                 }
             },
             methods: {
+                // Phím ← / → để sang chương trước / chương sau
+                onChapterKeydown(e) {
+                    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                    // Giữ nguyên phím tắt của trình duyệt (Alt+← là quay lại...) và các phím đã được xử lý nơi khác
+                    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                    // Đang gõ / chỉnh ô nhập (báo lỗi, thanh cỡ chữ, chọn giọng đọc...): mũi tên dùng cho ô đó
+                    const el = e.target;
+                    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+                    // Đang mở hộp thoại (mua chương, báo lỗi, cài đặt, thông báo)
+                    if (this.show_buy_chapter || this.show_error_report || this.show_setting || this.replace.open ||
+                        document.querySelector('.jconfirm')) return;
+                    const link = e.key === 'ArrowLeft' ? this.link_prev : this.link_next;
+                    if (!link || link === '#') return; // chương đầu / chương cuối
+                    e.preventDefault();
+                    if (this.keyNavigating) return; // giữ phím: chỉ chuyển một lần
+                    this.keyNavigating = true;
+                    location.href = link;
+                },
                 // ================= Nghe chương (TTS chạy trên máy người đọc) =================
                 ttsDefaultKey() {
                     let key = String(LocalStorageHelper.get('tts_voice', ''));
@@ -767,7 +879,9 @@ switch (mt_rand(1, 2)) {
                         if (engine.mode === 'model' && (await this.ttsLoadDeviceVoices()).length) {
                             // Không tải / chạy được model: dùng giọng của máy, lần sau trong phiên này không thử lại
                             sessionStorage.setItem('tts_model_failed', '1');
-                            this.tts.notice = 'Không tải được giọng AI (' + e.message + '), đang dùng giọng của máy.';
+                            this.tts.notice = /out of memory/i.test(e.message) ?
+                                'Máy đang thiếu bộ nhớ nên chưa bật được giọng AI, tạm dùng giọng của máy. Đóng bớt tab rồi chọn lại giọng AI để thử lại.' :
+                                'Không tải được giọng AI (' + e.message + '), đang dùng giọng của máy.';
                             this.tts.voiceKey = 's:';
                             return this.ttsPlay(start);
                         }
@@ -832,8 +946,15 @@ switch (mt_rand(1, 2)) {
                     this.tts.paragraph = -1;
                     if (this.tts.autoNext && !this.ttsLocked && this.link_next && this.link_next !== '#') {
                         sessionStorage.setItem('tts_autoplay', '1');
+                        this.ttsReleaseAll(); // trả bộ nhớ ngay, trước khi chương sau khởi động lại giọng AI
                         location.href = this.link_next;
                     }
+                },
+                ttsReleaseAll() {
+                    Object.values(ttsEngines).forEach((engine) => {
+                        if (engine.release) engine.release();
+                        else engine.stop();
+                    });
                 },
                 ttsAutoStart() {
                     // Vừa nghe hết chương trước và bật "Tự sang chương sau"
@@ -852,7 +973,68 @@ switch (mt_rand(1, 2)) {
                         }, 1000);
                     });
                 },
+                // Nội dung chương vừa đổi (thay thế cụm từ): phần âm thanh đã tạo trước là của nội dung cũ,
+                // nên đọc lại từ đoạn đang nghe theo nội dung mới
+                ttsRefreshContent() {
+                    const engine = chapterTts;
+                    if (!engine) return;
+                    const from = Math.max(0, this.tts.paragraph);
+                    if (this.ttsPlaying || this.tts.state === 'loading') {
+                        this.ttsPlay(from);
+                    } else if (this.tts.state === 'paused') {
+                        engine.stop(); // bấm ▶ sẽ đọc tiếp đoạn này bằng nội dung mới
+                        this.tts.paragraph = from;
+                    }
+                },
                 // ================= Hết phần Nghe chương =================
+
+                // ================= Thay thế cụm từ =================
+                replaceOpen() {
+                    if (!this.replace.rules.length) this.replaceAdd();
+                    this.replace.message = '';
+                    this.replace.open = true;
+                },
+                replaceAdd() {
+                    this.replace.rules.push({ id: replaceNextId++, from: '', to: '', on: true });
+                    this.$nextTick(() => {
+                        const inputs = document.querySelectorAll('.rp-panel .rp-input');
+                        if (inputs.length >= 2) inputs[inputs.length - 2].focus();
+                    });
+                },
+                replaceRemove(i) {
+                    this.replace.rules.splice(i, 1);
+                },
+                // Thay theo các cụm từ đã tích chọn (hoặc trả về bản gốc nếu chưa áp dụng)
+                replaceRun() {
+                    const el = this.$refs.chapterContent;
+                    this.replace.count = ChapterReplace.apply(el, this.replace.active ? this.replace.rules : []);
+                    if (el) this.ttsRefreshContent();
+                },
+                replaceApply() {
+                    ChapterReplace.saveRules(REPLACE_STORY, this.replace.rules);
+                    this.replace.active = true;
+                    ChapterReplace.setActive(REPLACE_STORY, true);
+                    const reading = this.ttsPlaying || this.tts.state === 'loading';
+                    this.replaceRun();
+                    const used = ChapterReplace.usableRules(this.replace.rules).length;
+                    if (!this.$refs.chapterContent) {
+                        this.replace.message = 'Đã lưu. Nội dung chương này chưa hiển thị nên sẽ được thay khi hiện ra.';
+                    } else if (!used) {
+                        this.replace.message = 'Chưa tích chọn cụm từ nào, nội dung đang là bản gốc.';
+                    } else if (!this.replace.count) {
+                        this.replace.message = 'Không tìm thấy cụm từ đã chọn trong chương này.';
+                    } else {
+                        this.replace.message = 'Đã thay ' + this.replace.count + ' chỗ trong chương này.' +
+                            (reading ? ' Giọng đọc đã chuyển sang nội dung mới.' : '');
+                    }
+                },
+                replaceRestore() {
+                    this.replace.active = false;
+                    ChapterReplace.setActive(REPLACE_STORY, false);
+                    this.replaceRun();
+                    this.replace.message = 'Đang hiện nội dung gốc. Các chương sau cũng giữ nguyên cho tới khi bấm "Áp dụng".';
+                },
+                // ================= Hết phần Thay thế cụm từ =================
 
                 isAuthLogin() {
                     if (!this.user) {
@@ -1024,6 +1206,17 @@ switch (mt_rand(1, 2)) {
                 }
             },
             watch: {
+                // Lưu danh sách ngay khi sửa (áp dụng thì phải bấm nút)
+                'replace.rules': {
+                    deep: true,
+                    handler(rules) {
+                        ChapterReplace.saveRules(REPLACE_STORY, rules);
+                    },
+                },
+                // Khối nội dung vừa hiện ra (sau khi bấm link affiliate): thay lại
+                isAffiliate(shown) {
+                    if (shown && this.replace.active) this.$nextTick(() => this.replaceRun());
+                },
                 'styles.fontSize'(newVal) {
                     this.addContentToCanvas();
                     LocalStorageHelper.set('chaper_font_size', newVal);

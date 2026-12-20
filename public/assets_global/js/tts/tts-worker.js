@@ -16,6 +16,29 @@ importScripts('vendor/en_lexicon.js?v=0.2.2', 'vendor/g2p.js?v=0.2.2');
 const CACHE_NAME = 'tts-assets-v1';
 const SAMPLE_RATE = 24000;
 
+// ONNX Runtime 1.20 khai báo bộ nhớ WASM dùng chung, tối đa 4 GB. Bộ nhớ dùng chung không dời chỗ được nên trình
+// duyệt phải giữ trước đủ vùng tối đa; trên iPhone nghe vài chương liên tiếp là hết chỗ ("RangeError: Out of memory").
+// TinyVoca chỉ dùng khoảng 100 MB, nên hạ mức tối đa xuống 512 MB (vẫn thiếu thì 256 MB). 1 trang = 64 KB.
+const WASM_MAX_PAGES = [8192, 4096];
+(function limitWasmMemory() {
+  const NativeMemory = WebAssembly.Memory;
+  function Memory(desc) {
+    if (!(desc && desc.shared && desc.maximum > WASM_MAX_PAGES[0])) return new NativeMemory(desc);
+    let lastError;
+    for (const maximum of WASM_MAX_PAGES) {
+      if (maximum < desc.initial) continue;
+      try {
+        return new NativeMemory(Object.assign({}, desc, { maximum }));
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw lastError;
+  }
+  Memory.prototype = NativeMemory.prototype;
+  WebAssembly.Memory = Memory;
+})();
+
 let session = null;
 let hasVoiceId = false;
 let hasStress = false;

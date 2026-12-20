@@ -72,10 +72,16 @@ nên model được tải lại mỗi lần mở trang và bỏ qua bước ki�
    `sha256`, `size`. SHA-256 của file trên Hugging Face xem ở API `https://huggingface.co/api/models/<repo>/tree/<revision>/onnx`
    (trường `lfs.oid`).
 3. `php artisan tts:publish-assets`. Cache cũ trong trình duyệt tự được dọn khi URL đổi.
+4. Bộ nhớ: `tts-worker.js` hạ mức tối đa của bộ nhớ WASM dùng chung (ONNX Runtime khai báo 4 GB) xuống 512 MB, vì iPhone
+   phải giữ trước đủ mức tối đa và sẽ báo `RangeError: Out of memory` sau vài chương. TinyVoca v0.2.2 dùng khoảng 100 MB.
+   Model mới lớn hơn nhiều thì đo lại và tăng `WASM_MAX_PAGES` (1 trang = 64 KB).
+5. Tăng `FVN_VERSION_LARAVEL` (`app/Helpers/Functions.php`) để trình duyệt tải lại `chapter-tts.js` / `tts-worker.js`.
 
 ## Giới hạn đã biết
 
 - iOS Safari: âm thanh dừng khi khóa màn hình hoặc chuyển ứng dụng (người đọc bấm ▶ để nghe tiếp).
 - Trình duyệt có thể chặn tự phát âm thanh khi tự sang chương sau; khi đó thanh điều khiển nhắc bấm ▶.
 - Máy yếu / RAM thấp có thể tạo giọng chậm hơn tốc độ đọc; khi đó sẽ có quãng nghỉ giữa các đoạn.
+- Mỗi chương là một trang mới nên giọng AI khởi động lại mỗi chương (lấy từ cache, khoảng 1-3 giây). Khi rời trang, bộ đọc
+  tự giải phóng worker và AudioContext; nếu vẫn báo hết bộ nhớ thì chờ 2,5 giây thử lại một lần rồi mới chuyển sang giọng của máy.
 - Nội dung đọc là nội dung đang hiển thị trên trang: chương trả phí chưa mua chỉ đọc phần xem trước và không tự sang chương.
